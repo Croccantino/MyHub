@@ -47,8 +47,8 @@ fun AppDrawerContent(
         NavigationDrawerItem(
             label = { Text(stringResource(R.string.drawer_access)) },
             icon = { Icon(Icons.AutoMirrored.Filled.ShowChart, contentDescription = "Access") },
-            selected = currentRoute == Route.Dati.path,
-            onClick = { onItemClick(Route.Dati) },
+            selected = currentRoute == Route.Access.path,
+            onClick = { onItemClick(Route.Access) },
             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
         )
         NavigationDrawerItem(
