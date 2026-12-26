@@ -84,6 +84,8 @@
     <string name="dati_disco_titolo">Disco</string>
     <string name="dati_disco_non_disponibile">Informazioni disco non disponibili</string>
     <string name="dati_disco_poco_spazio">Spazio libero insufficiente (meno del 10%)</string>
+    <string name="dati_nessun_altro_disco">Nessun altro disco</string>
+    <string name="dati_cartella_vuota">Cartella vuota</string>
     <string name="dati_mb_s">MB/s</string>
     <string name="dati_accessi_titolo">Accessi al PC</string>
     <string name="dati_esito_ok">ok</string>

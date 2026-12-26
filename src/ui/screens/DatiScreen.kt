@@ -1,59 +1,57 @@
 package com.myhub.app.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myhub.app.R
+import com.myhub.app.data.FakeData
+import com.myhub.app.data.NodoAlbero
 import com.myhub.app.data.model.DiscoInfo
 import com.myhub.app.data.repository.AgenteDatiRepository
 import com.myhub.app.data.repository.DesktopRepository
-import com.myhub.app.ui.components.dati.GraficoTempo
-import com.myhub.app.ui.components.dati.IntestazioneAccess
-import com.myhub.app.ui.components.dati.ScrollbarVerticale
+import kotlinx.coroutines.delay
 
-/**
- * Schermata "Dati" — disco del PC.
- *
- * Mostra l'uso delle partizioni disco e i grafici I/O.
- */
 @Composable
 fun DatiScreen(
     onOpenDrawer: () -> Unit = {},
@@ -75,20 +73,54 @@ fun DatiScreen(
         onStopOrDispose { viewModel.onNonVisibile() }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        IntestazioneAccess(
-            uptimeSecondiIniziale = stato.uptimeSecondi,
-            onOpenDrawer = onOpenDrawer
-        )
+    var discoAttivo by remember { mutableStateOf<String?>(null) }
+    var path by remember { mutableStateOf<List<String>>(emptyList()) }
+    var espanso by remember { mutableStateOf<Set<List<String>>>(emptySet()) }
+    var toast by remember { mutableStateOf<String?>(null) }
 
-        Box(
+    LaunchedEffect(toast) {
+        if (toast != null) {
+            delay(1600)
+            toast = null
+        }
+    }
+
+    val onIndietro: () -> Unit = {
+        if (path.isNotEmpty()) {
+            path = path.dropLast(1)
+        } else if (discoAttivo != null) {
+            discoAttivo = null
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Intestazione con il logo dell'app.
+        Row(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
+                .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(onClick = onOpenDrawer) {
+                Icon(
+                    painter = painterResource(id = R.drawable.logo),
+                    contentDescription = stringResource(R.string.menu),
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+            Text(
+                text = stringResource(R.string.dati),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onIndietro() }
+            )
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (stato.fase) {
                 FaseDati.SENZA_SERVER -> MessaggioSenzaServer(
-                    onVaiPreferenze = onVaiPreferenze
+                    onVaiPreferenze
                 )
                 FaseDati.CARICAMENTO -> Box(
                     modifier = Modifier.fillMaxSize(),
@@ -100,11 +132,39 @@ fun DatiScreen(
                     errore = stato.errore,
                     onRiprova = viewModel::riprova
                 )
-                FaseDati.PRONTO -> ContenutoDati(
+                FaseDati.PRONTO -> ContenutoDisco(
                     stato = stato,
-                    onRefresh = viewModel::refresh
+                    discoAttivo = discoAttivo,
+                    path = path,
+                    espanso = espanso,
+                    onApriDisco = { discoAttivo = it },
+                    onToggleNodo = { p ->
+                        val nuovo = espanso.toMutableSet()
+                        if (p in nuovo) nuovo.remove(p) else nuovo.add(p)
+                        espanso = nuovo
+                    },
+                    onApriNodo = { p -> path = p },
+                    onFileClick = { testo -> toast = testo },
+                    onIndietro = onIndietro
                 )
             }
+        }
+    }
+
+    toast?.let { testo ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 96.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Text(
+                text = testo,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
     }
 }
@@ -112,9 +172,7 @@ fun DatiScreen(
 @Composable
 private fun MessaggioSenzaServer(onVaiPreferenze: () -> Unit) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
+        modifier = Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -134,9 +192,7 @@ private fun MessaggioSenzaServer(onVaiPreferenze: () -> Unit) {
 @Composable
 private fun MessaggioErrore(errore: ErroreDati?, onRiprova: () -> Unit) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
+        modifier = Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -153,94 +209,90 @@ private fun MessaggioErrore(errore: ErroreDati?, onRiprova: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ContenutoDati(
+private fun ContenutoDisco(
     stato: DatiUiState,
-    onRefresh: () -> Unit
+    discoAttivo: String?,
+    path: List<String>,
+    espanso: Set<List<String>>,
+    onApriDisco: (String) -> Unit,
+    onToggleNodo: (List<String>) -> Unit,
+    onApriNodo: (List<String>) -> Unit,
+    onFileClick: (String) -> Unit,
+    onIndietro: () -> Unit
 ) {
-    val listState = rememberLazyListState()
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        PullToRefreshBox(
-            isRefreshing = stato.refreshInCorso,
-            onRefresh = onRefresh,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = 12.dp,
-                    top = 8.dp,
-                    bottom = 24.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Grafici I/O
-                item {
-                    GraficoTempo(
-                        titolo = stringResource(R.string.dati_lettura),
-                        punti = stato.campioniIo,
-                        selettore = { it.letturaMbS },
-                        colore = MaterialTheme.colorScheme.primary,
-                        nonDisponibile = stato.ioNonDisponibile
-                    )
-                }
-                item {
-                    GraficoTempo(
-                        titolo = stringResource(R.string.dati_scrittura),
-                        punti = stato.campioniIo,
-                        selettore = { it.scritturaMbS },
-                        colore = MaterialTheme.colorScheme.tertiary,
-                        nonDisponibile = stato.ioNonDisponibile
-                    )
-                }
-
-                // Sezione Disco
-                item {
-                    Text(
-                        text = stringResource(R.string.dati_disco_titolo),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-
-                if (stato.dischi.isEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.dati_disco_non_disponibile),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 16.dp)
-                        )
-                    }
-                } else {
-                    items(stato.dischi) { disco ->
-                        RigaDisco(disco = disco)
-                    }
-                }
-            }
-        }
-
-        ScrollbarVerticale(
-            listState = listState,
-            modifier = Modifier.align(Alignment.CenterStart)
+    if (discoAttivo == null) {
+        VistaDischi(
+            dischi = stato.dischi,
+            onApriDisco = onApriDisco
+        )
+        return
+    }
+    val albero = FakeData.alberiDisco[discoAttivo]
+        ?: FakeData.alberiDisco.entries.firstOrNull { it.key.trimEnd('\\') == discoAttivo.trimEnd('\\') }?.value
+    if (albero == null) {
+        Text(stringResource(R.string.dati_non_disponibile))
+        return
+    }
+    if (path.isEmpty()) {
+        VistaAlbero(
+            albero = albero,
+            espanso = espanso,
+            onToggleNodo = onToggleNodo,
+            onApriNodo = onApriNodo
+        )
+    } else {
+        VistaGriglie(
+            albero = albero,
+            path = path,
+            onApriNodo = onApriNodo,
+            onFileClick = onFileClick
         )
     }
 }
 
 @Composable
-private fun RigaDisco(disco: DiscoInfo, modifier: Modifier = Modifier) {
-    val coloreBarra = when {
-        disco.percentuale < 70.0 -> MaterialTheme.colorScheme.primary
-        disco.percentuale < 90.0 -> Color(0xFFF9A825)
+private fun VistaDischi(
+    dischi: List<DiscoInfo>,
+    onApriDisco: (String) -> Unit
+) {
+    if (dischi.isEmpty()) {
+        Text(
+            text = stringResource(R.string.dati_nessun_altro_disco),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        for (disco in dischi) {
+            RigaDisco(
+                disco = disco,
+                onClick = { onApriDisco(disco.dispositivo) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun RigaDisco(
+    disco: DiscoInfo,
+    onClick: () -> Unit
+) {
+    val colore = when {
+        disco.percentuale < 70f -> MaterialTheme.colorScheme.primary
+        disco.percentuale < 90f -> Color(0xFFF9A825)
         else -> MaterialTheme.colorScheme.error
     }
-
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -248,12 +300,12 @@ private fun RigaDisco(disco: DiscoInfo, modifier: Modifier = Modifier) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Filled.Album,
+                        imageVector = Icons.Filled.Computer,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = colore,
                         modifier = Modifier.size(24.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
                             text = disco.dispositivo,
@@ -267,23 +319,31 @@ private fun RigaDisco(disco: DiscoInfo, modifier: Modifier = Modifier) {
                     }
                 }
                 Text(
-                    text = "${disco.percentuale.toInt()}%",
+                    text = "${formattaGb(disco.usatoGb)} GB / ${formattaGb(disco.totaleGb)} GB",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = coloreBarra
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    color = colore
                 )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            LinearProgressIndicator(
-                progress = { (disco.percentuale / 100.0).toFloat() },
+            // Barra di utilizzo
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp),
-                color = coloreBarra,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                val frazione = (disco.percentuale / 100.0).coerceIn(0.0, 1.0).toFloat()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction = frazione)
+                        .height(8.dp)
+                        .background(colore)
+                )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -292,27 +352,209 @@ private fun RigaDisco(disco: DiscoInfo, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Usato: ${String.format("%.1f", disco.usatoGb)} GB / ${String.format("%.1f", disco.totaleGb)} GB",
+                    text = "Libero: ${formattaGb(disco.liberoGb)} GB",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Libero: ${String.format("%.1f", disco.liberoGb)} GB",
+                    text = "${if (disco.totaleGb > 0) ((disco.totaleGb - disco.usatoGb) / disco.totaleGb * 100).toInt() else 0}%",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (disco.liberoGb < disco.totaleGb * 0.1) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.dati_disco_poco_spazio),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
                 )
             }
         }
     }
+}
+
+@Composable
+private fun VistaAlbero(
+    albero: NodoAlbero?,
+    espanso: Set<List<String>>,
+    onToggleNodo: (List<String>) -> Unit,
+    onApriNodo: (List<String>) -> Unit
+) {
+    if (albero == null) {
+        Text(stringResource(R.string.dati_non_disponibile))
+        return
+    }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Filled.Computer,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = albero.nome,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
+        }
+        AlberoRicorsivo(
+            nodi = albero.figli,
+            percorso = emptyList(),
+            espanso = espanso,
+            onToggleNodo = onToggleNodo,
+            onApriNodo = onApriNodo
+        )
+    }
+}
+
+@Composable
+private fun AlberoRicorsivo(
+    nodi: List<NodoAlbero>,
+    percorso: List<String>,
+    espanso: Set<List<String>>,
+    onToggleNodo: (List<String>) -> Unit,
+    onApriNodo: (List<String>) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (n in nodi) {
+            RigaNodoAlbero(
+                nodo = n,
+                percorso = percorso + listOf(n.nome),
+                espanso = espanso,
+                onToggleNodo = onToggleNodo,
+                onApriNodo = onApriNodo
+            )
+            if (n.cartella && (percorso + listOf(n.nome)) in espanso) {
+                AlberoRicorsivo(
+                    nodi = n.figli,
+                    percorso = percorso + listOf(n.nome),
+                    espanso = espanso,
+                    onToggleNodo = onToggleNodo,
+                    onApriNodo = onApriNodo
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RigaNodoAlbero(
+    nodo: NodoAlbero,
+    percorso: List<String>,
+    espanso: Set<List<String>>,
+    onToggleNodo: (List<String>) -> Unit,
+    onApriNodo: (List<String>) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggleNodo(percorso) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = if (nodo.cartella) Icons.Filled.Folder else Icons.Filled.Description,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp).padding(start = 8.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = nodo.nome,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        if (nodo.cartella) {
+            Text(
+                text = "apri ›",
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.clickable { onApriNodo(percorso) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun VistaGriglie(
+    albero: NodoAlbero?,
+    path: List<String>,
+    onApriNodo: (List<String>) -> Unit,
+    onFileClick: (String) -> Unit
+) {
+    val nodi = figliInPath(albero, path)
+    if (nodi.isEmpty()) {
+        Text(
+            text = stringResource(R.string.dati_cartella_vuota),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (n in nodi) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    if (n.cartella) {
+                        onApriNodo(path + listOf(n.nome))
+                    } else {
+                        onFileClick("${n.nome} · ${formattaDimensione(n.dimensioniGb)}")
+                    }
+                },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (n.cartella) Icons.Filled.Folder else Icons.Filled.Description,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = n.nome,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!n.cartella) {
+                    Text(
+                        text = formattaDimensione(n.dimensioniGb),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Helper per trovare un nodo all'interno dell'albero fittizio.
+private fun nodoInPath(albero: NodoAlbero?, path: List<String>): NodoAlbero? {
+    var nodo = albero ?: return null
+    for (nome in path) {
+        val figli = nodo.figli
+        val next = figli.firstOrNull { it.nome == nome } ?: return null
+        nodo = next
+    }
+    return nodo
+}
+
+private fun figliInPath(albero: NodoAlbero?, path: List<String>): List<NodoAlbero> {
+    val nodo = nodoInPath(albero, path) ?: return emptyList()
+    return nodo.figli
+}
+
+private fun formattaGb(gb: Double): String {
+    if (gb < 10) return gb.toInt().toString()
+    return String.format("%.1f", gb)
+}
+
+private fun formattaDimensione(gb: Double?): String {
+    if (gb == null) return ""
+    // Converti da GB a KB/MB per visualizzazioni leggibili.
+    val kb = gb * 1024.0 * 1024.0
+    if (kb < 1024.0) {
+        return if (kb < 10.0) String.format("%.1f", kb) + " KB" else kb.toInt().toString() + " KB"
+    }
+    val mb = gb * 1024.0
+    if (mb < 100.0) {
+        return String.format("%.1f", mb) + " MB"
+    }
+    return String.format("%.1f", gb) + " GB"
 }
 
 private fun messaggioErrore(errore: ErroreDati?): Int = when (errore) {
