@@ -159,17 +159,19 @@ fun DatiScreen(
                 )
             }
 
-            // Freccia in basso a sinistra per tornare indietro.
-            IconButton(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 16.dp, bottom = 16.dp),
-                onClick = onIndietro
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.menu)
-                )
+            if (discoAttivo != null) {
+                // Freccia in basso a sinistra per tornare indietro.
+                IconButton(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 16.dp, bottom = 16.dp),
+                    onClick = onIndietro
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.menu)
+                    )
+                }
             }
         }
     }
