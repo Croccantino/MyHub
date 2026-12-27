@@ -94,6 +94,10 @@ fun DatiScreen(
         }
     }
 
+    val pathTesto = if (discoAttivo != null && path.isNotEmpty()) {
+        "${discoAttivo}/" + path.joinToString("/")
+    } else ""
+
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Intestazione con il logo dell'app.
         Row(
@@ -112,10 +116,15 @@ fun DatiScreen(
             Text(
                 text = stringResource(R.string.dati),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onIndietro() }
+                modifier = Modifier.clickable { onIndietro() }
             )
+            if (pathTesto.isNotEmpty()) {
+                Text(
+                    text = pathTesto,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
