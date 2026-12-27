@@ -95,8 +95,9 @@ fun DatiScreen(
     }
 
     val pathTesto = if (discoAttivo != null) {
-        if (path.isEmpty()) discoAttivo!!
-        else "${discoAttivo}/" + path.joinToString("/")
+        val nome = discoAttivo!!.trimEnd('\\')
+        if (path.isEmpty()) nome
+        else nome + "/" + path.joinToString("/")
     } else ""
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
