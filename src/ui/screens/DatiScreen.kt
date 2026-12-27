@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Computer
@@ -94,8 +94,9 @@ fun DatiScreen(
         }
     }
 
-    val pathTesto = if (discoAttivo != null && path.isNotEmpty()) {
-        "${discoAttivo}/" + path.joinToString("/")
+    val pathTesto = if (discoAttivo != null) {
+        if (path.isEmpty()) discoAttivo!!
+        else "${discoAttivo}/" + path.joinToString("/")
     } else ""
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -157,21 +158,6 @@ fun DatiScreen(
                     onFileClick = { testo -> toast = testo },
                     onIndietro = onIndietro
                 )
-            }
-
-            if (discoAttivo != null) {
-                // Freccia in basso a sinistra per tornare indietro.
-                IconButton(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 16.dp, bottom = 16.dp),
-                    onClick = onIndietro
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.menu)
-                    )
-                }
             }
         }
     }
