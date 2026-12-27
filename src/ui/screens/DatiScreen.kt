@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Computer
@@ -146,6 +147,19 @@ fun DatiScreen(
                     onApriNodo = { p -> path = p },
                     onFileClick = { testo -> toast = testo },
                     onIndietro = onIndietro
+                )
+            }
+
+            // Freccia in basso a sinistra per tornare indietro.
+            IconButton(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 16.dp, bottom = 16.dp),
+                onClick = onIndietro
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.menu)
                 )
             }
         }
@@ -417,6 +431,7 @@ private fun AlberoRicorsivo(
             RigaNodoAlbero(
                 nodo = n,
                 percorso = percorso + listOf(n.nome),
+                depth = (percorso + listOf(n.nome)).size,
                 espanso = espanso,
                 onToggleNodo = onToggleNodo,
                 onApriNodo = onApriNodo
@@ -438,6 +453,7 @@ private fun AlberoRicorsivo(
 private fun RigaNodoAlbero(
     nodo: NodoAlbero,
     percorso: List<String>,
+    depth: Int,
     espanso: Set<List<String>>,
     onToggleNodo: (List<String>) -> Unit,
     onApriNodo: (List<String>) -> Unit
@@ -445,7 +461,8 @@ private fun RigaNodoAlbero(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onToggleNodo(percorso) },
+            .clickable { onToggleNodo(percorso) }
+            .padding(start = 16.dp * (depth - 1)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
